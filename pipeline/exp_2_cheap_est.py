@@ -33,6 +33,7 @@ from torch.nn.attention import SDPBackend, sdpa_kernel
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from transformers.integrations import sdpa_attention
 
+import src.data as data_mod
 from src.data import PILE, load_text, load_wikitext2
 from src.hadamard import BlockHadamardRotation
 from src.quant import quantize_weight
@@ -66,7 +67,9 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--calib", type=int, default=8, help="est: train windows")
     ap.add_argument("--est-data", choices=["wikitext", "c4", *PILE], default="wikitext", help="est: train text (c4 = C4 train shard 0; out-of-domain check)")
     ap.add_argument("--fisher-samples", type=int, default=8)
-    ap.add_argument("--gt-windows", type=int, default=16)
+    ap.add_argument("--gt-windows", type=int, default=16, help="gt: validation windows; 0 = the whole split")
+    ap.add_argument("--win-chunk", type=int, default=8, help="gt: windows per forward (memory = --batch x --win-chunk sequences)")
+    ap.add_argument("--no-bos-fix", action="store_true", help="old windows: BOS only at the start of window 1 (reproduces ver1)")
     ap.add_argument("--per-module", type=int, default=4, help="gt: random channels per module")
     ap.add_argument("--gt-kinds", default="pre4", help="gt: comma list of error kinds from KINDS (pre4 = no Hadamard, rot4 = with Hadamard)")
     ap.add_argument("--gt-layers", default="", help="gt: comma list of layer indices to test; empty = all layers")
@@ -119,6 +122,14 @@ def eff_weight(W, s, layer: int, bits: int, group: int, rotate: bool, drop=None,
     r_out = BlockHadamardRotation(W.shape[0], block or group, 2 * layer + 1 + off, W.device)
     Wp = r_out.apply(r_in.apply(Ws).T).T  # R_out^T (W s) R_in
     return undo(r_out.apply_T(r_in.apply_T(quantize_weight(Wp, bits, group)).T).T)  # R_out Q R_in^T, then undo alignment
+
+
+def kind_error(W, s, layer: int, kind: str, group: int) -> torch.Tensor:
+    """E = W_eff - W for one error kind: row c is channel c's real error (rot4 includes the Hadamard round trip, so a
+    row also carries spillover from the other rows of its block). est, grad and gt all call this, so the estimator
+    and the ground truth always score the same error."""
+    bits, rot = KINDS[kind]
+    return eff_weight(W, s, layer, bits, group, rot) - W.float()
 
 
 def spd_pow(A, p):
@@ -281,8 +292,8 @@ def run_est(args, tok, model, targets, scales) -> None:
     def accumulate(name, mod, x, y, g):
         g, x = g.float().double(), x.float()  # x kept in the module dtype between hooks (no fp32 copy alive for all modules)
         W = mod.weight
-        for k, (bits, rot) in KINDS.items():
-            d = (x @ (eff_weight(W, scales[name], layer_of[name], bits, args.group, rot) - W.float()).T).double()
+        for k in KINDS:
+            d = (x @ kind_error(W, scales[name], layer_of[name], k, args.group).T).double()
             gd = g * d
             a = acc[k, name]
             if st["pass"] == "real":
@@ -336,10 +347,10 @@ def run_est(args, tok, model, targets, scales) -> None:
 def grad_scores(targets, scales, args) -> dict:
     """Per kind and module: sum_j E[c,j] G[c,j] with G the weight gradient accumulated so far (E built once per call)."""
     out = {}
-    for k, (bits, rot) in KINDS.items():
+    for k in KINDS:
         for layer, n, m in targets:
             W = m.weight.detach()
-            E = eff_weight(W, scales[n], layer, bits, args.group, rot) - W.float()
+            E = kind_error(W, scales[n], layer, k, args.group)
             out[k, n] = (E.double() * m.weight.grad.double()).sum(1)
             del E
     return out
@@ -426,8 +437,12 @@ def run_grad(args, tok, model, targets, scales) -> None:
 
 @torch.no_grad()
 def run_gt(args, tok, model, targets, scales) -> None:
-    ids = load_wikitext2(tok, split="validation", seq_len=args.seq_len, max_windows=args.gt_windows).cuda()
-    N, T, Bt = ids.shape[0], ids.shape[1], args.batch
+    """Per tested channel and kind: mean per-token loss change on validation windows when only that channel's output
+    is replaced by its quantized output. Windows go through in chunks of --win-chunk, so memory does not grow with the
+    number of windows; per-window results are concatenated, so the averages equal one big pass up to float rounding."""
+    ids = load_wikitext2(tok, split="validation", seq_len=args.seq_len, max_windows=args.gt_windows or None).cuda()
+    N, T, Bt, C = ids.shape[0], ids.shape[1], args.batch, args.win_chunk
+    chunks = [(i, min(i + C, N)) for i in range(0, N, C)]
     dec, head = model.get_decoder(), model.get_output_embeddings()
     all_layers = dec.layers
     clean = torch.cat([nll_rows(head, dec(input_ids=ids[i:i + 4], use_cache=False).last_hidden_state, ids[i:i + 4]) for i in range(0, N, 4)])
@@ -440,6 +455,7 @@ def run_gt(args, tok, model, targets, scales) -> None:
             dec.layers = all_layers
 
     def layer_inputs(l):
+        """Clean input to layer l for all N windows (N x T x hidden fp32: about 2 GB for Llama-1B at N = 123)."""
         out = []
         hk = all_layers[l].register_forward_pre_hook(lambda mod, a, kw: out.append((a[0] if a else kw["hidden_states"]).detach().clone()), with_kwargs=True)
         dec.layers = all_layers[: l + 1]
@@ -456,52 +472,69 @@ def run_gt(args, tok, model, targets, scales) -> None:
     out_path = os.path.join(args.out_dir, "gt.csv")
     old = list(csv.DictReader(open(out_path))) if os.path.exists(out_path) else []
     assert not old or "kind" in old[0], f"{out_path} is from the old format (no kind column): use a new --out-dir"
-    done = {(int(r["layer"]), r["module"]) for r in old}
+    # Resume key includes the kind: a module is skipped only for the kinds it already has.
+    done = {(int(r["layer"]), r["module"], r["kind"]) for r in old}
     layers = sorted({l for l, _, _ in targets})
     if args.gt_layers:
         want = {int(x) for x in args.gt_layers.split(",")}
         assert want <= set(layers), f"--gt-layers {sorted(want - set(layers))} not in the model"
         layers = [l for l in layers if l in want]
     order = [layers[i] for i in torch.randperm(len(layers), generator=torch.Generator().manual_seed(0)).tolist()]
-    rep = ids.repeat(Bt, 1)
-    meta = {"noop_max_abs": 0.0, "start_gap": {}, "clean_loss": (clean.sum() / (N * (T - 1))).item(), "args": vars(args)}
+    meta_path = os.path.join(args.out_dir, "gt_meta.json")
+    meta = json.load(open(meta_path)) if os.path.exists(meta_path) else {"noop_max_abs": 0.0, "start_gap": {}}
+    for k in ("noop_max_abs", "start_gap"):
+        meta.setdefault(k, 0.0 if k == "noop_max_abs" else {})
+    meta.update({"clean_loss": (clean.sum() / (N * (T - 1))).item(), "n_windows": N, "seq_len": T, "win_chunk": C,
+                 "seqs_per_forward": Bt * C, "bos_every_window": data_mod.BOS_EVERY_WINDOW and data_mod.adds_bos(tok),
+                 "args": vars(args), "torch": torch.__version__, "transformers": __import__("transformers").__version__})
+    json.dump(meta, open(meta_path, "w"), indent=1)
+    print(f"gt: {N} windows x {T}, chunks of {C}, {Bt} tests x {C} windows = {Bt * C} sequences per forward", flush=True)
     t0 = time.time()
     for l in order:
-        mods = [(mi, n, m) for mi, (layer, n, m) in enumerate(targets) if layer == l and (l, n.split(".")[-1]) not in done]
+        todo = {n: [k for k in kinds if (l, n.split(".")[-1], k) not in done] for layer, n, _m in targets if layer == l}
+        mods = [(mi, n, m) for mi, (layer, n, m) in enumerate(targets) if layer == l and todo[n]]
         if not mods:
             continue
         if (time.time() - t0) / 60 > args.max_minutes:
             print(f"time limit reached before layer {l}", flush=True)
             break
-        hrep = layer_inputs(l).repeat(Bt, 1, 1)
-        base = nll_rows(head, from_layer(l, hrep), rep)
-        gap = (base.view(Bt, N)[0] - clean).abs().max().item() / (T - 1)
+        H = layer_inputs(l)
+        base, gap = [], 0.0
+        for i, j in chunks:  # clean loss from layer l, in the same batch shape the tests use
+            bc = nll_rows(head, from_layer(l, H[i:j].repeat(Bt, 1, 1)), ids[i:j].repeat(Bt, 1))
+            gap = max(gap, (bc.view(Bt, j - i)[0] - clean[i:j]).abs().max().item() / (T - 1))
+            base.append(bc)
         meta["start_gap"][str(l)] = gap
         assert gap < 1e-5, f"layer {l}: partial forward differs from full by {gap}"
         for mi, n, m in mods:
             t1 = time.time()
-            # E[k][c] = quantized row c minus fp row c, so the hook makes channel c's output its quantized output (rot4: after the Hadamard round trip)
-            E = {k: eff_weight(m.weight, scales[n], l, KINDS[k][0], args.group, KINDS[k][1]) - m.weight.float() for k in kinds}
+            ks = todo[n]
+            # E[k][c] = quantized row c minus fp row c, so the hook makes channel c's output its quantized output
+            E = {k: kind_error(m.weight, scales[n], l, k, args.group) for k in ks}
             chans = sorted(torch.randperm(m.out_features, generator=torch.Generator().manual_seed(mi))[:args.per_module].tolist())
-            tests, res = [(k, c) for k in kinds for c in chans], {}
+            tests = [(k, c) for k in ks for c in chans]
+            res = {t: [] for t in tests}
             for b in range(0, len(tests), Bt):
-                chunk = tests[b:b + Bt] + [("noop", 0)] * max(0, Bt - len(tests[b:b + Bt]))
-                hd = m.register_forward_hook(make_hook(chunk, N, E))
-                try:
-                    d = ((nll_rows(head, from_layer(l, hrep), rep) - base) / (T - 1)).view(Bt, N)
-                finally:
-                    hd.remove()
-                for t, dv in zip(chunk, d):
-                    if t[0] == "noop":
-                        meta["noop_max_abs"] = max(meta["noop_max_abs"], dv.abs().max().item())
-                    else:
-                        res[t] = dv
+                batch = tests[b:b + Bt] + [("noop", 0)] * max(0, Bt - len(tests[b:b + Bt]))
+                for (i, j), bc in zip(chunks, base):
+                    hd = m.register_forward_hook(make_hook(batch, j - i, E))
+                    try:
+                        d = ((nll_rows(head, from_layer(l, H[i:j].repeat(Bt, 1, 1)), ids[i:j].repeat(Bt, 1)) - bc) / (T - 1)).view(Bt, j - i)
+                    finally:
+                        hd.remove()
+                    for t, dv in zip(batch, d):
+                        if t[0] == "noop":
+                            meta["noop_max_abs"] = max(meta["noop_max_abs"], dv.abs().max().item())
+                        else:
+                            res[t].append(dv)
+            res = {t: torch.cat(v) for t, v in res.items()}
             h = N // 2
             write_csv(out_path, [{"layer": l, "module": n.split(".")[-1], "kind": k, "channel": c, "d_all": res[k, c].mean().item(),
                                   "d_h1": res[k, c][:h].mean().item(), "d_h2": res[k, c][h:].mean().item()} for k, c in tests], append=True)
-            json.dump(meta, open(os.path.join(args.out_dir, "gt_meta.json"), "w"), indent=1)
-            print(f"{time.strftime('%H:%M:%S')} L{l} {n.split('.')[-1]}: {len(tests)} tests, {time.time() - t1:.1f} s | "
+            json.dump(meta, open(meta_path, "w"), indent=1)
+            print(f"{time.strftime('%H:%M:%S')} L{l} {n.split('.')[-1]}: {len(tests)} tests x {N} windows, {time.time() - t1:.1f} s | "
                   f"noop {meta['noop_max_abs']:.1e} | gap {gap:.1e}", flush=True)
+        del H, base
     print("GT DONE", flush=True)
 
 
@@ -624,7 +657,13 @@ def run_eval(args, tok, model, targets, scales) -> None:
                               "n_restored": n_restored, "bpw": bits["total"] / bits["n"], "data": args.eval_data,
                               "windows": test.shape[0], "rot_seed": args.rot_seed}], append=True)
         print(f"{time.strftime('%H:%M:%S')} {config:8s} {selector:10s} k={k} {how:8s} ppl {p:.4f} ({time.time() - t1:.0f} s)", flush=True)
+        if config == "fp":
+            fp_ppl["v"] = p
+        elif fp_ppl["v"] is not None and p < fp_ppl["v"]:  # the Gemma lesson: never report this before lm-eval wikitext reproduces it
+            print(f"WARNING below-fp perplexity: {config} {selector} k={k} {how} ppl {p:.4f} < fp {fp_ppl['v']:.4f}. "
+                  f"Check it with lm-eval's wikitext task before reporting it.", flush=True)
 
+    fp_ppl = {"v": None}
     run("fp", "-", 0, "-", align=None, rotate=False)
     run("int4", "-", 0, "-", align=False, rotate=False)
     run("int4_H", "-", 0, "-", align=False, rotate=True)
@@ -681,6 +720,7 @@ def run_eval(args, tok, model, targets, scales) -> None:
 def main() -> None:
     args = parse_args()
     ROT["seed"] = args.rot_seed
+    data_mod.BOS_EVERY_WINDOW = not args.no_bos_fix
     assert args.mode == "grad" or not args.grad_hooks, "--grad-hooks only applies to --mode grad"
     os.makedirs(args.out_dir, exist_ok=True)
     torch.backends.cuda.matmul.allow_tf32 = False
