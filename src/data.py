@@ -27,6 +27,8 @@ def to_windows(tokenizer, text: str, seq_len: int, max_windows: Optional[int] = 
         n = ids.numel() // (seq_len - 1)
         body = ids[: n * (seq_len - 1)].reshape(n, seq_len - 1)
         windows = torch.cat([torch.full((n, 1), tokenizer.bos_token_id, dtype=body.dtype), body], dim=1)
+        # a literal BOS string in the text would still map to the BOS id; every window must hold exactly one, at position 0
+        assert (windows == tokenizer.bos_token_id).sum(1).eq(1).all(), "text contains a BOS token: windows would have two"
     else:  # old path, byte-for-byte: no-BOS tokenizers (Qwen3) and --no-bos-fix
         ids = tokenizer(text, return_tensors="pt").input_ids[0]
         n = ids.numel() // seq_len

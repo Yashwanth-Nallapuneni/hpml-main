@@ -25,7 +25,9 @@ m = old.merge(new, on=key, how="left", suffixes=("_old", "_new"), validate="one_
 missing = m.d_all_new.isna().sum()
 worst = max((m[f"{c}_old"] - m[f"{c}_new"]).abs().max() for c in ("d_all", "d_h1", "d_h2"))
 scale = m.d_all_old.abs().median()
-print(f"{len(m)} rows matched, {missing} missing in NEW; max abs diff {worst:.2e} (median |d_all| {scale:.2e}, tol {a.tol:.0e})")
+rank = m.d_all_old.rank().corr(m.d_all_new.rank())  # informational: chunking must not change the channel ranking
+print(f"{len(m)} rows matched, {missing} missing in NEW; max abs diff {worst:.2e} (median |d_all| {scale:.2e}, tol {a.tol:.0e}); "
+      f"Spearman old vs new {rank:.5f}")
 ok = missing == 0 and worst <= a.tol
 print("PASS" if ok else "FAIL")
 sys.exit(0 if ok else 1)

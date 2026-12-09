@@ -371,7 +371,7 @@ def run_grad(args, tok, model, targets, scales) -> None:
                     x = inp[0].detach()[0]
                     def bw(g):
                         W = mod.weight
-                        d = x.float() @ (eff_weight(W, scales[n], layer_of[n], 4, args.group, True) - W.float()).T
+                        d = x.float() @ kind_error(W, scales[n], layer_of[n], "rot4", args.group).T
                         acc[n] += (g[0].double() * d.double()).sum(0)
                     out.register_hook(bw)
             return h
@@ -484,8 +484,12 @@ def run_gt(args, tok, model, targets, scales) -> None:
     meta = json.load(open(meta_path)) if os.path.exists(meta_path) else {"noop_max_abs": 0.0, "start_gap": {}}
     for k in ("noop_max_abs", "start_gap"):
         meta.setdefault(k, 0.0 if k == "noop_max_abs" else {})
+    bos = data_mod.BOS_EVERY_WINDOW and data_mod.adds_bos(tok)
+    if old and "n_windows" in meta:  # resuming: new rows must average over the same windows as the rows already written
+        prev = (meta["n_windows"], meta.get("seq_len"), meta.get("bos_every_window"))
+        assert prev == (N, T, bos), f"{out_path} was made with (windows, seq_len, bos) = {prev}, now {(N, T, bos)}: use a fresh --out-dir"
     meta.update({"clean_loss": (clean.sum() / (N * (T - 1))).item(), "n_windows": N, "seq_len": T, "win_chunk": C,
-                 "seqs_per_forward": Bt * C, "bos_every_window": data_mod.BOS_EVERY_WINDOW and data_mod.adds_bos(tok),
+                 "seqs_per_forward": Bt * C, "bos_every_window": bos,
                  "args": vars(args), "torch": torch.__version__, "transformers": __import__("transformers").__version__})
     json.dump(meta, open(meta_path, "w"), indent=1)
     print(f"gt: {N} windows x {T}, chunks of {C}, {Bt} tests x {C} windows = {Bt * C} sequences per forward", flush=True)
@@ -514,6 +518,16 @@ def run_gt(args, tok, model, targets, scales) -> None:
             chans = sorted(torch.randperm(m.out_features, generator=torch.Generator().manual_seed(mi))[:args.per_module].tolist())
             tests = [(k, c) for k in ks for c in chans]
             res = {t: [] for t in tests}
+            if mi == mods[0][0] and Bt > 1:  # once per layer, every chunk: a real test in slot 0 must leave the noop slots at the clean loss
+                probe = [tests[0]] + [("noop", 0)] * (Bt - 1)  # (the batches below only pad with noop when len(tests) % Bt != 0)
+                for (i, j), bc in zip(chunks, base):
+                    hd = m.register_forward_hook(make_hook(probe, j - i, E))
+                    try:
+                        d = (nll_rows(head, from_layer(l, H[i:j].repeat(Bt, 1, 1)), ids[i:j].repeat(Bt, 1)) - bc).view(Bt, j - i)[1:] / (T - 1)
+                    finally:
+                        hd.remove()
+                    meta["noop_max_abs"] = max(meta["noop_max_abs"], d.abs().max().item())
+                assert meta["noop_max_abs"] < 1e-5, f"layer {l}: a test leaks into the noop slots ({meta['noop_max_abs']:.1e})"
             for b in range(0, len(tests), Bt):
                 batch = tests[b:b + Bt] + [("noop", 0)] * max(0, Bt - len(tests[b:b + Bt]))
                 for (i, j), bc in zip(chunks, base):
