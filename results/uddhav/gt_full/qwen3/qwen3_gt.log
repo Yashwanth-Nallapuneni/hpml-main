@@ -1,0 +1,27 @@
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]Loading weights:   0%|          | 1/311 [00:00<00:36,  8.50it/s]Loading weights:  31%|███       | 97/311 [00:00<00:00, 529.81it/s]Loading weights:  55%|█████▍    | 171/311 [00:00<00:00, 616.76it/s]Loading weights:  79%|███████▉  | 247/311 [00:00<00:00, 669.14it/s]Loading weights: 100%|██████████| 311/311 [00:00<00:00, 618.83it/s]
+Qwen/Qwen3-0.6B: 196 modules, 344064 channels, mode gt
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[transformers] Token indices sequence length is longer than the specified maximum sequence length for this model (262337 > 131072). Running this sequence through the model will result in indexing errors
+gt: 128 windows x 2048, chunks of 8, 2 tests x 8 windows = 16 sequences per forward
+00:32:38 L23 q_proj: 32 tests x 128 windows, 760.9 s | noop 0.0e+00 | gap 0.0e+00
+00:44:34 L23 k_proj: 32 tests x 128 windows, 715.9 s | noop 0.0e+00 | gap 0.0e+00
+00:56:29 L23 v_proj: 32 tests x 128 windows, 715.7 s | noop 0.0e+00 | gap 0.0e+00
+01:08:25 L23 o_proj: 32 tests x 128 windows, 715.8 s | noop 0.0e+00 | gap 0.0e+00
+01:20:21 L23 gate_proj: 32 tests x 128 windows, 715.6 s | noop 0.0e+00 | gap 0.0e+00
+01:32:17 L23 up_proj: 32 tests x 128 windows, 716.0 s | noop 0.0e+00 | gap 0.0e+00
+01:44:13 L23 down_proj: 32 tests x 128 windows, 716.0 s | noop 0.0e+00 | gap 0.0e+00
+02:16:18 L3 q_proj: 32 tests x 128 windows, 1813.0 s | noop 0.0e+00 | gap 0.0e+00
+02:44:44 L3 k_proj: 32 tests x 128 windows, 1706.2 s | noop 0.0e+00 | gap 0.0e+00
+03:13:11 L3 v_proj: 32 tests x 128 windows, 1706.3 s | noop 0.0e+00 | gap 0.0e+00
+03:41:37 L3 o_proj: 32 tests x 128 windows, 1706.5 s | noop 0.0e+00 | gap 0.0e+00
+04:10:03 L3 gate_proj: 32 tests x 128 windows, 1706.1 s | noop 0.0e+00 | gap 0.0e+00
+04:38:30 L3 up_proj: 32 tests x 128 windows, 1706.5 s | noop 0.0e+00 | gap 0.0e+00
+05:06:57 L3 down_proj: 32 tests x 128 windows, 1707.1 s | noop 0.0e+00 | gap 0.0e+00
+05:30:01 L13 q_proj: 32 tests x 128 windows, 1287.9 s | noop 0.0e+00 | gap 0.0e+00
+05:50:13 L13 k_proj: 32 tests x 128 windows, 1212.1 s | noop 0.0e+00 | gap 0.0e+00
+06:10:25 L13 v_proj: 32 tests x 128 windows, 1211.7 s | noop 0.0e+00 | gap 0.0e+00
+06:30:37 L13 o_proj: 32 tests x 128 windows, 1212.2 s | noop 0.0e+00 | gap 0.0e+00
+06:50:50 L13 gate_proj: 32 tests x 128 windows, 1212.3 s | noop 0.0e+00 | gap 0.0e+00
+07:11:02 L13 up_proj: 32 tests x 128 windows, 1212.1 s | noop 0.0e+00 | gap 0.0e+00
+07:31:14 L13 down_proj: 32 tests x 128 windows, 1212.0 s | noop 0.0e+00 | gap 0.0e+00
+GT DONE

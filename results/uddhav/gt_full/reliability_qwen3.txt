@@ -1,0 +1,4 @@
+model kind   n  n_windows  bos_every_window  rho_pooled  rho_within  r_half   rel  ceiling  rho_corrected
+qwen3 pre4 336        128             False       0.664       0.652   0.834 0.910    0.954          0.696
+qwen3 rot4 336        128             False       0.712       0.715   0.839 0.913    0.955          0.745
+-> results/uddhav/gt_full/gt_reliability.json

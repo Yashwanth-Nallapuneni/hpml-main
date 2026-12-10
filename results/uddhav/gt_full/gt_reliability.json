@@ -1,0 +1,28 @@
+[
+ {
+  "model": "qwen3",
+  "kind": "pre4",
+  "n": 336,
+  "n_windows": 128,
+  "bos_every_window": false,
+  "rho_pooled": 0.6636501679816265,
+  "rho_within": 0.6522553764618751,
+  "r_half": 0.8342973559502193,
+  "rel": 0.9096642409082348,
+  "ceiling": 0.9537631995984301,
+  "rho_corrected": 0.695822787313505
+ },
+ {
+  "model": "qwen3",
+  "kind": "rot4",
+  "n": 336,
+  "n_windows": 128,
+  "bos_every_window": false,
+  "rho_pooled": 0.7117508051096783,
+  "rho_within": 0.7151941419896786,
+  "r_half": 0.8392425325681889,
+  "rel": 0.9125958297586014,
+  "ceiling": 0.9552988169984308,
+  "rho_corrected": 0.7450556751928307
+ }
+]

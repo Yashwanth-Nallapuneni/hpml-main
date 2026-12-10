@@ -1,0 +1,14 @@
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]Loading weights:   0%|          | 1/311 [00:00<00:32,  9.43it/s]Loading weights:  26%|██▋       | 82/311 [00:00<00:00, 467.50it/s]Loading weights:  51%|█████     | 159/311 [00:00<00:00, 598.61it/s]Loading weights:  76%|███████▌  | 236/311 [00:00<00:00, 664.25it/s]Loading weights: 100%|██████████| 311/311 [00:00<00:00, 612.80it/s]
+Qwen/Qwen3-0.6B: 196 modules, 344064 channels, mode est
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[transformers] Token indices sequence length is longer than the specified maximum sequence length for this model (2518423 > 131072). Running this sequence through the model will result in indexing errors
+CAT k=128: 112 groups
+est window 1/8, 21 s
+est window 2/8, 42 s
+est window 3/8, 63 s
+est window 4/8, 84 s
+est window 5/8, 105 s
+est window 6/8, 126 s
+est window 7/8, 147 s
+est window 8/8, 168 s
+EST DONE 180 s
