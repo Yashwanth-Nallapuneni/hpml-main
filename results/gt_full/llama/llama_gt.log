@@ -1,0 +1,26 @@
+Loading weights:   0%|          | 0/146 [00:00<?, ?it/s]Loading weights:   1%|          | 1/146 [00:00<01:16,  1.89it/s]Loading weights:  27%|██▋       | 39/146 [00:00<00:01, 77.58it/s]Loading weights:  39%|███▉      | 57/146 [00:00<00:00, 91.91it/s]Loading weights:  50%|█████     | 73/146 [00:00<00:00, 102.57it/s]Loading weights:  60%|██████    | 88/146 [00:01<00:00, 104.32it/s]Loading weights:  70%|██████▉   | 102/146 [00:01<00:00, 102.31it/s]Loading weights:  82%|████████▏ | 120/146 [00:01<00:00, 113.99it/s]Loading weights:  91%|█████████ | 133/146 [00:01<00:00, 112.28it/s]Loading weights: 100%|██████████| 146/146 [00:01<00:00, 97.31it/s] 
+meta-llama/Llama-3.2-1B: 112 modules, 376832 channels, mode gt
+[transformers] Token indices sequence length is longer than the specified maximum sequence length for this model (252852 > 131072). Running this sequence through the model will result in indexing errors
+gt: 123 windows x 2048, chunks of 8, 2 tests x 8 windows = 16 sequences per forward
+03:58:55 L14 q_proj: 32 tests x 123 windows, 1011.9 s | noop 0.0e+00 | gap 0.0e+00
+04:14:47 L14 k_proj: 32 tests x 123 windows, 951.7 s | noop 0.0e+00 | gap 0.0e+00
+04:30:40 L14 v_proj: 32 tests x 123 windows, 952.7 s | noop 0.0e+00 | gap 0.0e+00
+04:46:32 L14 o_proj: 32 tests x 123 windows, 952.0 s | noop 0.0e+00 | gap 0.0e+00
+05:02:24 L14 gate_proj: 32 tests x 123 windows, 952.0 s | noop 0.0e+00 | gap 0.0e+00
+05:18:16 L14 up_proj: 32 tests x 123 windows, 952.5 s | noop 0.0e+00 | gap 0.0e+00
+05:34:08 L14 down_proj: 32 tests x 123 windows, 952.4 s | noop 0.0e+00 | gap 0.0e+00
+06:21:29 L2 q_proj: 32 tests x 123 windows, 2671.2 s | noop 0.0e+00 | gap 0.0e+00
+07:03:24 L2 k_proj: 32 tests x 123 windows, 2514.5 s | noop 0.0e+00 | gap 0.0e+00
+07:45:18 L2 v_proj: 32 tests x 123 windows, 2514.3 s | noop 0.0e+00 | gap 0.0e+00
+08:27:11 L2 o_proj: 32 tests x 123 windows, 2513.3 s | noop 0.0e+00 | gap 0.0e+00
+09:09:05 L2 gate_proj: 32 tests x 123 windows, 2514.1 s | noop 0.0e+00 | gap 0.0e+00
+09:50:58 L2 up_proj: 32 tests x 123 windows, 2513.0 s | noop 0.0e+00 | gap 0.0e+00
+10:32:53 L2 down_proj: 32 tests x 123 windows, 2514.2 s | noop 0.0e+00 | gap 0.0e+00
+11:05:58 L8 q_proj: 32 tests x 123 windows, 1840.5 s | noop 0.0e+00 | gap 0.0e+00
+11:34:48 L8 k_proj: 32 tests x 123 windows, 1730.5 s | noop 0.0e+00 | gap 0.0e+00
+12:03:40 L8 v_proj: 32 tests x 123 windows, 1731.6 s | noop 0.0e+00 | gap 0.0e+00
+12:32:31 L8 o_proj: 32 tests x 123 windows, 1731.1 s | noop 0.0e+00 | gap 0.0e+00
+13:01:22 L8 gate_proj: 32 tests x 123 windows, 1730.9 s | noop 0.0e+00 | gap 0.0e+00
+13:30:13 L8 up_proj: 32 tests x 123 windows, 1731.1 s | noop 0.0e+00 | gap 0.0e+00
+13:59:05 L8 down_proj: 32 tests x 123 windows, 1732.1 s | noop 0.0e+00 | gap 0.0e+00
+GT DONE

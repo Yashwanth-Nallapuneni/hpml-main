@@ -1,0 +1,16 @@
+Loading weights:   0%|          | 0/146 [00:00<?, ?it/s]Loading weights:   1%|          | 1/146 [00:00<01:15,  1.92it/s]Loading weights:  26%|██▌       | 38/146 [00:00<00:01, 80.86it/s]Loading weights:  41%|████      | 60/146 [00:00<00:00, 89.77it/s]Loading weights:  53%|█████▎    | 77/146 [00:00<00:00, 95.01it/s]Loading weights:  64%|██████▎   | 93/146 [00:01<00:00, 107.94it/s]Loading weights:  74%|███████▍  | 108/146 [00:01<00:00, 114.72it/s]Loading weights:  84%|████████▍ | 123/146 [00:01<00:00, 111.33it/s]Loading weights:  95%|█████████▍| 138/146 [00:01<00:00, 112.67it/s]Loading weights: 100%|██████████| 146/146 [00:01<00:00, 96.75it/s] 
+meta-llama/Llama-3.2-1B: 112 modules, 376832 channels, mode est
+Generating test split:   0%|          | 0/4358 [00:00<?, ? examples/s]Generating test split: 100%|██████████| 4358/4358 [00:00<00:00, 299799.52 examples/s]
+Generating train split:   0%|          | 0/36718 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 36718/36718 [00:00<00:00, 769213.06 examples/s]
+Generating validation split:   0%|          | 0/3760 [00:00<?, ? examples/s]Generating validation split: 100%|██████████| 3760/3760 [00:00<00:00, 487574.06 examples/s]
+[transformers] Token indices sequence length is longer than the specified maximum sequence length for this model (2436213 > 131072). Running this sequence through the model will result in indexing errors
+CAT k=128: 64 groups
+est window 1/8, 37 s
+est window 2/8, 74 s
+est window 3/8, 112 s
+est window 4/8, 150 s
+est window 5/8, 188 s
+est window 6/8, 226 s
+est window 7/8, 263 s
+est window 8/8, 301 s
+EST DONE 314 s
