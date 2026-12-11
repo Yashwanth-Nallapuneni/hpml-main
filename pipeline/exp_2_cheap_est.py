@@ -64,8 +64,10 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--mode", choices=["est", "grad", "gt", "eval"], required=True)
     ap.add_argument("--group", type=int, default=128)
     ap.add_argument("--seq-len", type=int, default=2048)
-    ap.add_argument("--calib", type=int, default=8, help="est: train windows")
-    ap.add_argument("--est-data", choices=["wikitext", "c4", *PILE], default="wikitext", help="est: train text (c4 = C4 train shard 0; out-of-domain check)")
+    ap.add_argument("--calib", type=int, default=8, help="est / grad: calibration windows; grad: 0 = the whole split")
+    ap.add_argument("--est-data", choices=["wikitext", "wikitext_val", "c4", *PILE], default="wikitext",
+                    help="est / grad: calibration text (c4 = C4 train shard 0; out-of-domain check; "
+                         "wikitext_val = the validation split run_gt uses, for the g1 diagnostic only)")
     ap.add_argument("--fisher-samples", type=int, default=8)
     ap.add_argument("--gt-windows", type=int, default=16, help="gt: validation windows; 0 = the whole split")
     ap.add_argument("--win-chunk", type=int, default=8, help="gt: windows per forward (memory = --batch x --win-chunk sequences)")
@@ -357,7 +359,7 @@ def grad_scores(targets, scales, args) -> dict:
 
 
 def run_grad(args, tok, model, targets, scales) -> None:
-    ids = load_text(tok, args.est_data, True, args.seq_len, args.calib).cuda()
+    ids = load_text(tok, args.est_data, True, args.seq_len, args.calib or None).cuda()
     N, tpw = ids.shape[0], ids.shape[1] - 1  # the loader returns fewer windows than asked when the text is short
     assert N >= 16, f"need >= 16 windows, got {N}"
     nA = math.ceil(N / 2)

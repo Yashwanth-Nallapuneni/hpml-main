@@ -65,6 +65,8 @@ def load_text(tokenizer, name: str, calib: bool, seq_len: int = 2048, max_window
     """Calibration (train side) or evaluation (test side) windows for wikitext, c4 or a PILE domain key."""
     if name == "wikitext":
         return load_wikitext2(tokenizer, split="train" if calib else "test", seq_len=seq_len, max_windows=max_windows)
+    if name == "wikitext_val":  # the validation split (the ground-truth text): g1 on the very windows run_gt averages over
+        return load_wikitext2(tokenizer, split="validation", seq_len=seq_len, max_windows=max_windows)
     if name == "c4":
         return load_c4(tokenizer, seq_len=seq_len, max_windows=max_windows, split="train" if calib else "validation")
     return load_pile(tokenizer, name, "calib" if calib else "eval", seq_len, max_windows)
