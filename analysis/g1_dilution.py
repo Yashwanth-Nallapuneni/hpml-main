@@ -62,6 +62,8 @@ def big_g1() -> list:
             r_half = spearman(g.g1a, g.g1b)
             rel_big = sb(r_half, 2)
             per_window = sb(r_half, 1 / meta.nA)
+            n10 = len(m) // 10
+            top10 = lambda g: len(set((g + m.qf / 2).nlargest(n10).index) & set(m.d_all.nlargest(n10).index)) / n10
             fit = lambda col: np.linalg.lstsq(np.column_stack([np.ones(len(m)), m[col], m.qf / 2]), m.d_all.values, rcond=None)[0][1]
             rows.append({
                 "model": model, "kind": kind, "n_windows": int(meta.n_windows),
@@ -70,6 +72,7 @@ def big_g1() -> list:
                 "rho_8": spearman(m.g1 + m.qf / 2, m.d_all), "rho_big": spearman(m.g1_big + m.qf / 2, m.d_all),
                 "rho_val": spearman(m.g1_val + m.qf / 2, m.d_all),
                 "slope_8": fit("g1"), "slope_big": fit("g1_big"), "slope_val": fit("g1_val"),
+                "top10_8": top10(m.g1), "top10_big": top10(m.g1_big),
             })
     return rows
 
