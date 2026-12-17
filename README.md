@@ -158,8 +158,8 @@ Then compare `runs/llama/eval.csv` with `results/yashwanth/s4_single_domain/llam
 ---
 
 ## 7. Experiment Tracking
-- **Dashboard:** https://wandb.ai/yashwanth-nallapuneni-personal/hpml-main (public, 98 runs)
-- **Platform:** Weights & Biases. `analysis/upload_results_to_wandb.py` uploads every result folder under `results/` as one run (CSV files as tables, `*_meta.json` as config, perplexity and Spearman as summary metrics), project `hpml-main`. Runs are named `<stage>-<model>-<setting>` (for example `s7-llama-gt-full-validation`) and grouped by stage: s1 rotation baselines, s2 sensitivity pilot, s3 k sweep and seeds, s4 single-domain estimator, s5 multi-domain estimator, s6 ground truth 16 windows, s7 ground truth full validation, s8 first-order term 512 windows. The source folder is in each run's config (`folder`) and notes. `--new` uploads only folders not yet in the project and `--rename` applies the naming to existing runs.
+- **Dashboard:** https://wandb.ai/yashwanth-nallapuneni-personal/hpml-main (public, 91 runs)
+- **Platform:** Weights & Biases. `analysis/upload_results_to_wandb.py` uploads every result folder under `results/` as one run (CSV files as tables, `*_meta.json` as config, perplexity and Spearman as summary metrics), project `hpml-main`. Runs are named `<stage>-<model>-<setting>` (for example `s7-llama-gt-full-validation`) and grouped by stage: s1 rotation baselines, s2 sensitivity pilot, s3 k sweep and seeds, s4 single-domain estimator, s5 multi-domain estimator, s6 ground truth 16 windows, s7 ground truth full validation, s8 first-order term 512 windows. The source folder is in each run's config (`folder`) and notes. `--new` uploads only folders not yet in the project and `--rename` applies the naming to existing runs. Setup smoke tests and `snapshot_v1` (repeated by `snapshot_v2`) are not uploaded, and no machine, path, git or code information is sent.
 - **Run tags:** runs are grouped by folder; baseline rows are `config` = `al_H` with no selector in `eval.csv`, optimized rows use selector `pred_rot_big`.
 - **Static copy:** every number in this README is also in the files under `results/`.
 

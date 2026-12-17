@@ -26,6 +26,11 @@ import wandb
 
 PROJECT = os.environ.get("WANDB_PROJECT", "hpml-main")
 MAX_BYTES = 2_000_000
+# Public project: send no host, path, email, git, code, requirements or hardware info, only the result files.
+SETTINGS = wandb.Settings(x_disable_meta=True, x_disable_stats=True, x_disable_machine_info=True, disable_git=True,
+                          save_code=False, disable_code=True, x_save_requirements=False, disable_job_creation=True)
+# Folders not uploaded: setup smoke tests, and snapshot_v1 (repeated exactly by snapshot_v2).
+SKIP = re.compile(r"(^|/)(smoke|smoke_cat|snapshot_v1)(/|$)")
 ROW = re.compile(r"^\s*g1 \+ qf/2 \(2nd-order Taylor\)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)")
 HEAD = re.compile(r"== Mackin ground truth \[(\w+)\]")
 # stage code, group label, default setting name (used when the folder has nothing after the model)
@@ -126,7 +131,7 @@ def log_folder(d: str, root: str) -> None:
             pass
     name, group, tags = run_name(rel)
     run = wandb.init(project=PROJECT, name=name, group=group, job_type=group.split()[0], tags=tags, notes=f"results/{rel}",
-                     config=config, reinit="finish_previous")
+                     config=config, reinit="finish_previous", settings=SETTINGS, dir=os.environ.get("WANDB_DIR", "."))
     summary = {}
     for f in sorted(glob.glob(f"{d}/*.csv")):
         if os.path.getsize(f) > MAX_BYTES:
@@ -181,6 +186,7 @@ if __name__ == "__main__":
     start = args[0] if args else root
     folders = sorted({os.path.dirname(f) for f in glob.glob(f"{start}/**/*.csv", recursive=True)})
     assert folders, f"no CSV files under {start}"
+    folders = [d for d in folders if not SKIP.search(os.path.relpath(d, root))]
     if "--new" in sys.argv:
         done = {r.config.get("folder") for r in existing_runs()}
         folders = [d for d in folders if os.path.relpath(d, root) not in done]
