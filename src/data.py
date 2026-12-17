@@ -3,7 +3,7 @@
 BOS fix (2026-12-08): tokenizers that add a BOS token (Llama, Gemma) used to get it only at the start of
 window 1, so every later window began mid-text with no BOS. Now every window is BOS + (seq_len - 1) text
 tokens. Tokenizers that add no BOS (Qwen3) are tokenized exactly as before, so their windows are unchanged.
-Set BOS_EVERY_WINDOW = False (run_mackin.py --no-bos-fix) to reproduce the old ver1 windows.
+Set BOS_EVERY_WINDOW = False (sensitivity_pipeline.py --no-bos-fix) to reproduce the old ver1 windows.
 """
 from typing import Optional
 
