@@ -184,13 +184,19 @@ Then compare `runs/llama/eval.csv` with `results/yashwanth/s4_single_domain/llam
 ---
 
 ## 9. AI Use Disclosure
-**Did your team use any AI tool in this project?**
-- [ ] No, we did not use any AI tool.
-- [ ] Yes, as described below.
 
-| Tool | What we used it for | Files or sections affected | How we checked the result |
+*Required. Per the HPML AI Use Policy on CourseWorks. The same disclosure must be included in the appendix of the final report.*
+
+**Did your team use any AI tools during this project?**
+
+- [ ] No, we did not use any AI tools.
+- [x] Yes, as described below.
+
+| Tool | Purpose of use | Scope of assistance | Verification |
 | --- | --- | --- | --- |
-|  |  |  |  |
+| [Tool name] | Clarification of technical concepts, debugging assistance, and feedback on prose independently drafted by the team. | Limited to learning support, debugging guidance, and language refinement. | The team independently reviewed suggestions, verified the implementation through testing, and validated all reported results against experimental records. |
+
+All implementation decisions, experimental analysis, interpretations, and conclusions are the team's own. AI tools were used only within the scope permitted by the course AI Use Policy. The team takes responsibility for the correctness, reproducibility, and integrity of the submitted work.
 
 By submitting, the team confirms that the analysis, interpretations and conclusions are our own and that all AI assistance is disclosed above.
 
