@@ -194,7 +194,7 @@ Then compare `runs/llama/eval.csv` with `results/yashwanth/s4_single_domain/llam
 
 | Tool | Purpose of use | Scope of assistance | Verification |
 | --- | --- | --- | --- |
-| [Tool name] | Clarification of technical concepts, debugging assistance, and feedback on prose independently drafted by the team. | Limited to learning support, debugging guidance, and language refinement. | The team independently reviewed suggestions, verified the implementation through testing, and validated all reported results against experimental records. |
+| [Claude] | Clarification of technical concepts, debugging assistance, and feedback on prose independently drafted by the team. | Limited to learning support, debugging guidance, and language refinement. | The team independently reviewed suggestions, verified the implementation through testing, and validated all reported results against experimental records. |
 
 All implementation decisions, experimental analysis, interpretations, and conclusions are the team's own. AI tools were used only within the scope permitted by the course AI Use Policy. The team takes responsibility for the correctness, reproducibility, and integrity of the submitted work.
 
