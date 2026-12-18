@@ -53,7 +53,7 @@ MODELS = {"llama": "llama", "Llama-3.2-1B": "llama", "gemma": "gemma", "gemma-3-
           "smollm2": "smollm2"}
 TOKENS = {"s3": None, "mackin_poc": "pilot", "mackin_poc_cat": "pilot-cat", "qsens": "det-sens", "sens": "fp-sens",
           "wt_full": "wikitext-full", "eval_wt": "eval-wikitext", "zs": "zero-shot", "zs2": "zero-shot-2",
-          "llama_fullrot": "fullrot", "gt": "ground-truth"}
+          "llama_fullrot": "fullrot", "gt": "ground-truth", "offline": "lodo-analysis"}
 
 
 def run_name(rel: str) -> tuple[str, str, list]:
