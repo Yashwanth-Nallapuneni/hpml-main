@@ -15,6 +15,7 @@ Usage, from the repo root (needs `pip install wandb` and `wandb login` once):
     python analysis/upload_results_to_wandb.py --rename        # rename existing runs to the current scheme
     python analysis/upload_results_to_wandb.py --enrich        # add selector metrics, timings and plots to existing runs
     python analysis/upload_results_to_wandb.py --report        # build the "baseline vs optimized" W&B report
+    python analysis/upload_results_to_wandb.py --workspace     # saved view "Team 20 dashboard" with bar charts (or pass its URL)
 Options (env): WANDB_PROJECT (default hpml-main), WANDB_ENTITY (default: your W&B user).
 """
 import glob
@@ -297,6 +298,57 @@ def build_report() -> None:
     print(rep.url)
 
 
+REPORT_URL = ("https://wandb.ai/yashwanth-nallapuneni-personal/hpml-main/reports/"
+              "Team-20-baseline-vs-optimized--VmlldzoxODQ1ODI2Nw")
+# Runs shown in the workspace charts; the other runs stay in the run table, hidden from the charts.
+SHOWN = re.compile(r"^(s4-(llama|qwen3|gemma)-eval-wikitext|s7-.*|s8-.*|s1-(llama|gemma)-snapshot-v2)$")
+
+
+def build_workspace(url: str | None) -> None:
+    """Every run holds single values (nothing is trained), so W&B's auto line charts over _step are empty.
+    This replaces them with bar charts of the summary metrics and the plots, for the runs in SHOWN."""
+    import wandb_workspaces.reports.v2 as wr
+    import wandb_workspaces.workspaces as ws
+
+    def bars(title, metrics, w=12):
+        return wr.BarPlot(title=title, metrics=metrics, orientation="v", max_bars_to_show=60, font_size="small",
+                          layout=wr.Layout(x=0, y=0, w=w, h=10))
+
+    sel = ["sel/k3_125pct/random", "sel/k3_125pct/curv_rot", "sel/k3_125pct/pred_rot", "sel/k3_125pct/pred_rot_big"]
+    runs = existing_runs()
+    entity = os.environ.get("WANDB_ENTITY", wandb.Api(timeout=60).default_entity)
+    w = ws.Workspace.from_url(url) if url else ws.Workspace(entity=entity, project=PROJECT, name="Team 20 dashboard",
+                                                            auto_generate_panels=False)
+    w.settings = ws.WorkspaceSettings(max_runs=100)
+    w.runset_settings.run_settings = {r.id: ws.RunSettings(disabled=not SHOWN.match(r.name)) for r in runs}
+    w.sections = [
+        ws.Section(name="Read me", is_open=True, panels=[wr.MarkdownPanel(markdown=(
+            "**Team 20: per-channel sensitivity for Hadamard rotations.** Nothing is trained, so every run is one evaluation "
+            "and its metrics are single values: they are shown as bar charts, not curves. The charts below show the "
+            "WikiText-2 equal-bit runs (s4), the full-validation ground truth (s7), the 512-window first-order term (s8) and "
+            "the rotation baselines (s1); all 91 runs are in the table. The full write-up with one chart per model is the "
+            f"[baseline vs optimized report]({REPORT_URL})."), layout=wr.Layout(x=0, y=0, w=24, h=4))]),
+        ws.Section(name="1. Baseline vs optimized at equal bits (WikiText-2, lower is better)", is_open=True, panels=[
+            bars("Baselines: fp, 4-bit RTN, + Hadamard, CAT, CAT + Hadamard", ["ppl/fp", "ppl/int4", "ppl/int4_H", "ppl/al", "ppl/al_H"]),
+            bars("4.50 bits per weight: random vs curvature vs our score", ["ppl/al_H"] + sel)]),
+        ws.Section(name="2. Score vs measured sensitivity", is_open=True, panels=[
+            bars("Spearman with full-validation ground truth (score with g1 from 8 windows) vs noise ceiling",
+                 ["gt/rot4/rho_pooled", "gt/rot4/ceiling", "gt/pre4/rho_pooled", "gt/pre4/ceiling"]),
+            bars("First-order term from 8 vs 512 windows (Spearman with ground truth)",
+                 ["g1/rot4/rho_8", "g1/rot4/rho_big", "g1/pre4/rho_8", "g1/pre4/rho_big"])]),
+        ws.Section(name="3. Cost", is_open=True, panels=[
+            bars("Wall time per job on one L4 (s)", ["time/est_meta_wall_s", "time/est_grad_meta_wall_s"])]),
+        ws.Section(name="4. Plots", is_open=True, panels=[
+            wr.MediaBrowser(title="Llama perplexity vs bits per weight", media_keys=["plot/llama_equal_bits"],
+                            layout=wr.Layout(x=0, y=0, w=12, h=10)),
+            wr.MediaBrowser(title="Rotation baselines per layer",
+                            media_keys=["plot/Llama-3.2-1B_per_layer", "plot/gemma-3-1b-pt_per_layer"],
+                            layout=wr.Layout(x=12, y=0, w=12, h=10))]),
+    ]
+    w.save()
+    print(w.url)
+
+
 def existing_runs():
     api = wandb.Api(timeout=60)
     entity = os.environ.get("WANDB_ENTITY", api.default_entity)
@@ -324,6 +376,9 @@ if __name__ == "__main__":
         sys.exit()
     if "--enrich" in sys.argv:
         enrich_all(root)
+        sys.exit()
+    if "--workspace" in sys.argv:
+        build_workspace(args[0] if args else None)
         sys.exit()
     if "--report" in sys.argv:
         build_report()
