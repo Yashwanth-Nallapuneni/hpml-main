@@ -9,17 +9,17 @@
 ## Team Information
 - **Team ID:** 20
 - **Members:**
-  - Yashwanth Sai Nallapuneni (yn2509, GitHub: @Yashwanth-Nallapuneni): estimator pipeline, CAT + Hadamard baseline, Gemma ground truth and 512-window g1
-  - Uddhav Narayan Gilda (ug2158, GitHub: @Uddhav786): ground-truth review fixes, Qwen3 full-validation ground truth, score vs ground truth export
-  - Sai Suhruth Reddy Karri (sk5843, GitHub: [@Suhruth-k]): Llama full-validation ground truth, g1 noise finding and the 512-window g1 fix
-  - Riya Savant ([UNI], GitHub: [@handle]): midpoint and final report, presentation
+  - Yashwanth Sai Nallapuneni (yn2509, GitHub: @Yashwanth-Nallapuneni): estimator pipeline, Taylor estimator, CAT + Hadamard baseline, Gemma ground truth and 512-window g1
+  - Uddhav Narayan Gilda (ug2158, GitHub: @Uddhav786): estimator pipeline, Taylor estimator, full-validation ground truth (BOS per window, chunking, review fixes), Qwen3 ground truth, score vs ground truth export
+  - Sai Suhruth Reddy Karri (sk5843, GitHub: [@Suhruth-k]): estimator pipeline, Llama full-validation ground truth, g1 noise finding and the 512-window g1 fix
+  - Riya Savant ([UNI], GitHub: [@handle]): literature review, midpoint and final report, presentation
 
 ### Contribution Statements
 *Each member must check and rewrite their own statement before submission.*
-- **Yashwanth Sai Nallapuneni:** Built the shared library in `src/` and the main pipeline `pipeline/sensitivity_pipeline.py`: CAT alignment, block Hadamard, fake INT4, the Taylor estimator (g1 + qf/2), the ground-truth mode and the equal-bit evaluation. Added the BOS-per-window fix and window chunking for the full-validation ground truth, ran Gemma (ground truth and 512-window g1) and wrote `analysis/compute_noise_ceiling.py`. Led the baseline, measure and optimize steps.
-- **Uddhav Narayan Gilda:** Reviewed the full-validation ground truth code and fixed five issues (isolation probe on every chunk, safe resume, one BOS per window, shared error definition, Gemma version pin). Ran the rotated and full-validation ground truth for Qwen3 and wrote `analysis/export_ground_truth_vs_score.py`. Led the re-measure and validate steps for Qwen3.
-- **Sai Suhruth Reddy Karri:** Ran the Llama full-validation ground truth, found that g1 measured on 8 windows was the reason for the weak Llama and Gemma scores (`analysis/analyze_first_order_noise.py`) and fixed it with g1 from 512 windows (`vm/queues/run_first_order_512_windows.sh`), raising Llama from 0.33 to 0.77. Led the bottleneck and hypothesis steps for the g1 fix.
-- **Riya Savant:** [statement]
+- **Yashwanth Sai Nallapuneni:** Built the shared library in `src/` and, with Uddhav and Suhruth, the main pipeline `pipeline/sensitivity_pipeline.py`: CAT alignment, block Hadamard, fake INT4, the ground-truth mode and the equal-bit evaluation. Built the Taylor estimator (g1 + qf/2) with Uddhav. Ran Gemma (ground truth and 512-window g1) and wrote `analysis/compute_noise_ceiling.py`. Led the baseline, measure and optimize steps.
+- **Uddhav Narayan Gilda:** Worked on the main pipeline with Yashwanth and Suhruth and built the Taylor estimator (g1 + qf/2) with Yashwanth. Added the BOS-per-window fix and window chunking for the full-validation ground truth, then reviewed that code and fixed five issues (isolation probe on every chunk, safe resume, one BOS per window, shared error definition, Gemma version pin). Ran the rotated and full-validation ground truth for Qwen3 and wrote `analysis/export_ground_truth_vs_score.py`. Led the re-measure and validate steps for Qwen3.
+- **Sai Suhruth Reddy Karri:** Worked on the main pipeline with Yashwanth and Uddhav. Ran the Llama full-validation ground truth, found that g1 measured on 8 windows was the reason for the weak Llama and Gemma scores (`analysis/analyze_first_order_noise.py`) and fixed it with g1 from 512 windows (`vm/queues/run_first_order_512_windows.sh`), raising Llama from 0.33 to 0.77. Led the bottleneck and hypothesis steps for the g1 fix.
+- **Riya Savant:** Did the literature review. Read the related papers on per-channel sensitivity, saliency-based quantization and rotation methods and summarized where our method fits among them. Wrote the midpoint and final report and made the presentation.
 
 ## Submission Links
 | Item | Link |
