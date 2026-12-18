@@ -15,6 +15,7 @@ Usage, from the repo root (needs `pip install wandb` and `wandb login` once):
     python analysis/upload_results_to_wandb.py --rename        # rename existing runs to the current scheme
     python analysis/upload_results_to_wandb.py --enrich        # add selector metrics, timings and plots to existing runs
     python analysis/upload_results_to_wandb.py --report        # build the "baseline vs optimized" W&B report
+    python analysis/upload_results_to_wandb.py --history       # log each run's summary numbers once, so run pages chart them
     python analysis/upload_results_to_wandb.py --workspace     # saved view "Team 20 dashboard" with bar charts (or pass its URL)
 Options (env): WANDB_PROJECT (default hpml-main), WANDB_ENTITY (default: your W&B user).
 """
@@ -349,6 +350,24 @@ def build_workspace(url: str | None) -> None:
     print(w.url)
 
 
+def log_history(only: str | None = None) -> None:
+    """Runs uploaded as summary-only show empty charts on their own run page (W&B charts history, not summary).
+    Log every numeric summary metric once, at one step, so each run page charts its values."""
+    for r in existing_runs():
+        if only and not re.search(only, r.name):
+            continue
+        vals = {k: v for k, v in r.summary.items() if not k.startswith("_") and isinstance(v, (int, float))
+                and not isinstance(v, bool)}
+        hist = r.history(samples=500, pandas=False)
+        if not vals or any(set(vals) & set(row) for row in hist):
+            print(f"{r.name}: skipped")
+            continue
+        run = wandb.init(project=PROJECT, id=r.id, resume="must", settings=SETTINGS, dir=os.environ.get("WANDB_DIR", "."))
+        run.log(vals)
+        run.finish()
+        print(f"{r.name}: {len(vals)} metrics logged")
+
+
 def existing_runs():
     api = wandb.Api(timeout=60)
     entity = os.environ.get("WANDB_ENTITY", api.default_entity)
@@ -376,6 +395,9 @@ if __name__ == "__main__":
         sys.exit()
     if "--enrich" in sys.argv:
         enrich_all(root)
+        sys.exit()
+    if "--history" in sys.argv:
+        log_history(args[0] if args else None)
         sys.exit()
     if "--workspace" in sys.argv:
         build_workspace(args[0] if args else None)
