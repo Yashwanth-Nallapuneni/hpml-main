@@ -13,6 +13,8 @@ Usage, from the repo root (needs `pip install wandb` and `wandb login` once):
     python analysis/upload_results_to_wandb.py results/uddhav  # one subtree
     python analysis/upload_results_to_wandb.py --new           # only folders not in the project yet
     python analysis/upload_results_to_wandb.py --rename        # rename existing runs to the current scheme
+    python analysis/upload_results_to_wandb.py --enrich        # add selector metrics, timings and plots to existing runs
+    python analysis/upload_results_to_wandb.py --report        # build the "baseline vs optimized" W&B report
 Options (env): WANDB_PROJECT (default hpml-main), WANDB_ENTITY (default: your W&B user).
 """
 import glob
@@ -74,6 +76,42 @@ def run_name(rel: str) -> tuple[str, str, list]:
     return name, f"{code} {label}", tags
 
 
+def klabel(k: str) -> str:
+    """eval.csv budget k as a metric-safe label: '2' -> 'k2', 'f0.03125' -> 'k3pct' (fraction of rows)."""
+    return f"k{float(k[1:]) * 100:g}pct".replace(".", "_") if k.startswith("f") else f"k{k}"
+
+
+def selector_summary(df: pd.DataFrame) -> dict:
+    """Optimized results from eval.csv: perplexity per selector and budget (random seeds averaged), the bits per weight of
+    that budget, and the share of the CAT + H to fp perplexity gap each selector closes."""
+    out = {}
+    base = df[df.k.astype(str) == "0"].set_index("config").ppl
+    d = df[(df.k.astype(str) != "0") & (df.config == "al_H")].copy()
+    if d.empty:
+        return out
+    d["sel"] = d.selector.str.replace(r"^random\d+$", "random", regex=True)
+    for (k, how, sel), g in d.groupby([d.k.astype(str), "how", "sel"]):
+        key = klabel(k) + ("" if how == "restore" else f"_{how}")
+        ppl = float(g.ppl.mean())
+        out[f"sel/{key}/{sel}"] = ppl
+        if "bpw" in g:
+            out[f"bpw/{key}"] = float(g.bpw.mean())
+        if {"fp", "al_H"} <= set(base.index) and base.al_H > base.fp:
+            out[f"closed/{key}/{sel}"] = float((base.al_H - ppl) / (base.al_H - base.fp))
+    return out
+
+
+def images_for(d: str) -> list:
+    """PNG plots that belong to a run folder: those in the folder, and plots/<folder name>_*.png next to it."""
+    name = os.path.basename(d)
+    return sorted(glob.glob(f"{d}/*.png") + glob.glob(f"{os.path.dirname(d)}/plots/{name}_*.png")
+                  + [f for f, r in FIGURES.items() if os.path.join("results", r) == os.path.normpath(d)])
+
+
+# Figures in results/figures, attached to the run that holds their data.
+FIGURES = {"results/figures/llama_equal_bits.png": "yashwanth/s4_single_domain/llama/eval_wt"}
+
+
 def extra_summary(d: str, rel: str) -> tuple[dict, list]:
     """Headline numbers kept next to a folder (noise ceiling, 512-window first-order scores), plus the text files to attach."""
     parent, model = os.path.dirname(d), os.path.basename(d)
@@ -132,15 +170,14 @@ def log_folder(d: str, root: str) -> None:
     name, group, tags = run_name(rel)
     run = wandb.init(project=PROJECT, name=name, group=group, job_type=group.split()[0], tags=tags, notes=f"results/{rel}",
                      config=config, reinit="finish_previous", settings=SETTINGS, dir=os.environ.get("WANDB_DIR", "."))
-    summary = {}
+    summary = folder_summary(d)
+    for f in images_for(d):
+        run.log({f"plot/{os.path.basename(f)[:-4]}": wandb.Image(f)})
     for f in sorted(glob.glob(f"{d}/*.csv")):
         if os.path.getsize(f) > MAX_BYTES:
             continue
         df = pd.read_csv(f)
         run.log({f"table/{os.path.basename(f)[:-4]}": wandb.Table(dataframe=df)})
-        if os.path.basename(f) == "eval.csv" and {"k", "config", "ppl"} <= set(df):
-            for _, r in df[df.k.astype(str) == "0"].iterrows():
-                summary[f"ppl/{r.config}"] = float(r.ppl)
         if os.path.basename(f) == "gt_vs_est.csv":
             for (model, kind), g in df.groupby(["model", "kind"]):
                 t = wandb.Table(dataframe=g[["rank_est", "rank_gt"]])
@@ -156,6 +193,108 @@ def log_folder(d: str, root: str) -> None:
         run.save(f, base_path=os.path.dirname(f), policy="now")
     run.summary.update(summary)
     run.finish()
+
+
+def folder_summary(d: str) -> dict:
+    """Summary metrics read straight from a folder: baseline perplexities, selector results and wall time."""
+    out = {}
+    if os.path.exists(f"{d}/eval.csv"):
+        df = pd.read_csv(f"{d}/eval.csv")
+        if {"k", "config", "ppl"} <= set(df):
+            for _, r in df[df.k.astype(str) == "0"].iterrows():
+                out[f"ppl/{r.config}"] = float(r.ppl)
+            if "selector" in df:
+                out.update(selector_summary(df))
+    for meta in sorted(glob.glob(f"{d}/*meta*.json")):
+        try:
+            w = json.load(open(meta)).get("wall_s")
+        except (json.JSONDecodeError, AttributeError):
+            continue
+        if isinstance(w, (int, float)):
+            out[f"time/{os.path.basename(meta)[:-5]}_wall_s"] = float(w)
+    return out
+
+
+def enrich_all(root: str = "results") -> None:
+    """Add folder_summary metrics and plots to runs already in the project (matched by config folder), without re-uploading."""
+    for r in existing_runs():
+        rel = r.config.get("folder")
+        if not rel or not os.path.isdir(os.path.join(root, rel)):
+            continue
+        d = os.path.join(root, rel)
+        more, imgs = folder_summary(d), images_for(d)
+        if more:
+            r.summary.update(more)
+        if imgs:
+            run = wandb.init(project=PROJECT, id=r.id, resume="must", settings=SETTINGS, dir=os.environ.get("WANDB_DIR", "."))
+            for f in imgs:
+                run.log({f"plot/{os.path.basename(f)[:-4]}": wandb.Image(f)})
+            run.finish()
+        print(f"{r.name}: {len(more)} metrics, {len(imgs)} plots")
+
+
+def build_report() -> None:
+    """A W&B report with the baseline vs optimized comparisons as bar charts (needs pip install wandb-workspaces)."""
+    import wandb_workspaces.reports.v2 as wr
+    entity = os.environ.get("WANDB_ENTITY", wandb.Api(timeout=60).default_entity)
+
+    def grid(query, panels):
+        w = 24 // len(panels)
+        for i, p in enumerate(panels):
+            p.layout = wr.Layout(x=i * w, y=0, w=w, h=12)
+            if isinstance(p, wr.BarPlot):
+                p.orientation, p.max_bars_to_show, p.font_size = "v", 60, "small"
+        return wr.PanelGrid(runsets=[wr.Runset(entity, PROJECT, name=query, query=query)], panels=panels, hide_run_sets=True)
+
+    base = ["ppl/fp", "ppl/int4", "ppl/int4_H", "ppl/al", "ppl/al_H"]
+    sel = ["sel/k3_125pct/random", "sel/k3_125pct/curv_rot", "sel/k3_125pct/pred_rot", "sel/k3_125pct/pred_rot_big"]
+    blocks = [
+        wr.H1("Team 20: per-channel sensitivity for Hadamard rotations"),
+        wr.P("Every number here is read from the result files in the GitHub repo (results/). Runs are named by stage "
+             "(s1 to s8), model and setting. fp is the 16-bit model, int4 is 4-bit RTN with groups of 128, _H adds the "
+             "block Hadamard rotation and al is CAT alignment. sel/k3_125pct/<selector> is the perplexity after keeping "
+             "the top 3.125% of rows (4.50 bits per weight) chosen by that selector; random is the mean of the random seeds."),
+        wr.H2("1 and 2. Baseline vs optimized, per model (WikiText-2, lower is better)"),
+        wr.P("Left: the baselines (fp, 4-bit RTN, + Hadamard, CAT, CAT + Hadamard). Right: CAT + Hadamard at 4.50 bits per "
+             "weight, keeping 3.125% of rows in 16 bits, chosen at random, by curvature only, by our score g1 + qf/2 "
+             "(pred_rot) and by our score with g1 from 512 windows (pred_rot_big). On Qwen3 and Gemma the protected models "
+             "go below fp perplexity; zero-shot accuracy stays below fp, so we read that as an LM-loss effect, not a real gain."),
+        *[grid(f"s4-{m}-eval-wikitext", [
+            wr.BarPlot(title=f"{m}: baselines", metrics=base),
+            wr.BarPlot(title=f"{m}: equal bits, random vs curvature vs our score", metrics=["ppl/fp", "ppl/al_H"] + sel)])
+          for m in ("llama", "qwen3", "gemma")],
+        wr.H2("3. Does the score rank rows like the measured sensitivity?"),
+        grid("s7-", [wr.BarPlot(title="Measured noise ceiling vs Spearman of score and full-validation ground truth",
+                                metrics=["gt/rot4/ceiling", "gt/rot4/rho_pooled", "gt/pre4/ceiling", "gt/pre4/rho_pooled"])]),
+        grid("s6-", [wr.BarPlot(title="16-window ground truth: Spearman and its ceiling",
+                                metrics=["gt/rot4/spearman_pooled", "gt/rot4/ceiling", "gt/pre4/spearman_pooled", "gt/pre4/ceiling"])]),
+        wr.H2("4. The bottleneck fix: first-order term from 512 windows instead of 8"),
+        grid("s8-", [wr.BarPlot(title="Score vs ground truth with g1 from 8 and from 512 windows",
+                                metrics=["g1/rot4/rho_8", "g1/rot4/rho_big", "g1/pre4/rho_8", "g1/pre4/rho_big"]),
+                     wr.BarPlot(title="Estimator wall time (s, one L4)", metrics=["time/est_grad_meta_wall_s"])]),
+        wr.H2("5. Domains: the multi-domain estimator on held-out data"),
+        wr.P("s_rob_global is the domain-robust score (curvature and first-order term, shrunk by leave-one-domain-out "
+             "reliability). Each chart is one model on four held-out domains at 3.125% of rows kept."),
+        *[grid(f"s5-{m}-eval-", [wr.BarPlot(title=f"{m}: perplexity per held-out domain", metrics=[
+            "ppl/fp", "ppl/al_H", "sel/k3_125pct/random", "sel/k3_125pct/curv_rot", "sel/k3_125pct/s_rob_global"])])
+          for m in ("llama", "qwen3", "gemma")],
+        wr.H2("6. Plots"),
+        grid("s4-llama-eval-wikitext", [wr.MediaBrowser(title="Llama-3.2-1B perplexity vs bits per weight",
+                                                        media_keys=["plot/llama_equal_bits"])]),
+        grid("s1-llama-snapshot-v2$", [wr.MediaBrowser(title="Llama rotation baselines per layer",
+                                                       media_keys=["plot/Llama-3.2-1B_per_layer"]),
+                                      wr.MediaBrowser(title="Llama layer 1 down_proj error per seed",
+                                                      media_keys=["plot/Llama-3.2-1B_L1_down_proj_seed0"])]),
+        grid("s1-gemma-snapshot-v2$", [wr.MediaBrowser(title="Gemma rotation baselines per layer",
+                                                       media_keys=["plot/gemma-3-1b-pt_per_layer"])]),
+    ]
+    title = "Team 20: baseline vs optimized"
+    old = [r for r in wandb.Api(timeout=60).reports(f"{entity}/{PROJECT}") if r.display_name == title]
+    rep = wr.Report.from_url(old[0].url) if old else wr.Report(project=PROJECT, entity=entity, title=title)
+    rep.width, rep.blocks = "fluid", blocks
+    rep.description = "Rotation-aware per-row sensitivity for 4-bit weights: baselines, optimized selectors, ground truth."
+    rep.save(draft=False)  # updates the existing report in place, so its link stays the same
+    print(rep.url)
 
 
 def existing_runs():
@@ -182,6 +321,12 @@ if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if "--rename" in sys.argv:
         rename_all()
+        sys.exit()
+    if "--enrich" in sys.argv:
+        enrich_all(root)
+        sys.exit()
+    if "--report" in sys.argv:
+        build_report()
         sys.exit()
     start = args[0] if args else root
     folders = sorted({os.path.dirname(f) for f in glob.glob(f"{start}/**/*.csv", recursive=True)})
