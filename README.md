@@ -25,7 +25,7 @@
 | Item | Link |
 | --- | --- |
 | GitHub repository | https://github.com/Yashwanth-Nallapuneni/hpml-main |
-| Experiment-tracking dashboard (public) | [W&B project hpml-main](https://wandb.ai/yashwanth-nallapuneni-personal/hpml-main) |
+| Experiment-tracking dashboard (public) | [W&B report: baseline vs optimized](https://wandb.ai/yashwanth-nallapuneni-personal/hpml-main/reports/Team-20-baseline-vs-optimized--VmlldzoxODQ1ODI2Nw) (all runs: [W&B project hpml-main](https://wandb.ai/yashwanth-nallapuneni-personal/hpml-main)) |
 | Final report | [`deliverables/Team20_HPML_Final_Report.pdf`](deliverables/) |
 | Final presentation | [`deliverables/Team20_HPML_Final_Presentation.pptx`](deliverables/) |
 
@@ -158,9 +158,12 @@ Then compare `runs/llama/eval.csv` with `results/yashwanth/s4_single_domain/llam
 ---
 
 ## 7. Experiment Tracking
-- **Dashboard:** https://wandb.ai/yashwanth-nallapuneni-personal/hpml-main (public, 91 runs)
-- **Platform:** Weights & Biases. `analysis/upload_results_to_wandb.py` uploads every result folder under `results/` as one run (CSV files as tables, `*_meta.json` as config, perplexity and Spearman as summary metrics), project `hpml-main`. Runs are named `<stage>-<model>-<setting>` (for example `s7-llama-gt-full-validation`) and grouped by stage: s1 rotation baselines, s2 sensitivity pilot, s3 k sweep and seeds, s4 single-domain estimator, s5 multi-domain estimator, s6 ground truth 16 windows, s7 ground truth full validation, s8 first-order term 512 windows. The source folder is in each run's config (`folder`) and notes. `--new` uploads only folders not yet in the project and `--rename` applies the naming to existing runs. Setup smoke tests and `snapshot_v1` (repeated by `snapshot_v2`) are not uploaded, and no machine, path, git or code information is sent.
-- **Run tags:** runs are grouped by folder; baseline rows are `config` = `al_H` with no selector in `eval.csv`, optimized rows use selector `pred_rot_big`.
+- **Dashboard:** [W&B report "Team 20: baseline vs optimized"](https://wandb.ai/yashwanth-nallapuneni-personal/hpml-main/reports/Team-20-baseline-vs-optimized--VmlldzoxODQ1ODI2Nw): baseline vs optimized bar charts per model, score vs ground truth and its noise ceiling, the 512-window first-order fix, held-out domains and the plots. All 91 runs are in the public project https://wandb.ai/yashwanth-nallapuneni-personal/hpml-main (open the **Runs** tab for the table of runs and metrics).
+- **Platform:** Weights & Biases. `analysis/upload_results_to_wandb.py` uploads every result folder under `results/` as one run (CSV files as tables, `*_meta.json` as config, PNG plots as images, headline numbers as summary metrics), project `hpml-main`. `--enrich` adds metrics and plots to runs already in the project and `--report` rebuilds the report (needs `pip install wandb-workspaces`). Runs are named `<stage>-<model>-<setting>` (for example `s7-llama-gt-full-validation`) and grouped by stage: s1 rotation baselines, s2 sensitivity pilot, s3 k sweep and seeds, s4 single-domain estimator, s5 multi-domain estimator, s6 ground truth 16 windows, s7 ground truth full validation, s8 first-order term 512 windows. The source folder is in each run's config (`folder`) and notes. Setup smoke tests and `snapshot_v1` (repeated by `snapshot_v2`) are not uploaded, and no machine, path, git or code information is sent.
+- **Metrics:** `ppl/<config>` is the baseline perplexity (fp, int4, int4_H, al, al_H). `sel/<budget>/<selector>` is the optimized perplexity after keeping the rows a selector picks (`k3_125pct` is 3.125% of rows, 4.50 bits per weight; `random` is the mean of the random seeds), `bpw/<budget>` its bits per weight and `closed/<budget>/<selector>` the share of the CAT + H to fp gap it closes. `gt/...` and `g1/...` are Spearman correlations with the ground truth and their noise ceilings. `time/..._wall_s` is the wall time of each estimator or ground-truth job on one L4.
+- **Run tags:** `baseline` (s1 and s2 baselines), `optimized` (runs with selector results), `validation` (ground truth and the 512-window first-order term), plus the stage and the model.
+- **No training curves:** nothing is trained (post-training quantization of public checkpoints), so every run is one evaluation and its metrics are single values, not curves over steps.
+- **System metrics:** the runs were uploaded from the result files after the GPU jobs, so W&B has no live GPU utilization or memory traces. The compute cost we measured is the wall time per job (`time/...`), for example 922 s for the 512-window first-order term on all 376,832 Llama rows.
 - **Static copy:** every number in this README is also in the files under `results/`.
 
 ---

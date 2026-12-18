@@ -29,7 +29,7 @@ declare -A GT=([qwen3]=results/uddhav/gt_full/qwen3 [llama]=results/gt_full/llam
 m=$MODEL
 if [ "$m" = gemma ]; then  # same pin as run_ground_truth_full_validation.sh
   python -c 'import sys, transformers; sys.exit(int(transformers.__version__.split(".")[0]) >= 5)' \
-    || pip install -q "transformers>=4.56,<5" "datasets<5" || { echo "could not pin transformers<5 for gemma"; exit 1; }
+    || pip install -q "transformers==4.57.6" "datasets<5" || { echo "could not pin transformers<5 for gemma"; exit 1; }
 fi
 D=$R/$m; V=$R/${m}_val; mkdir -p $D $V
 C="--model ${NAME[$m]} --align cat --group 128 --cat-k 128 --seq-len ${SEQ[$m]}"

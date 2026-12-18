@@ -25,7 +25,7 @@ declare -A LAYERS=([qwen3]=3,13,23 [llama]=2,8,14 [gemma]=3,13,23)
 m=$MODEL
 if [ "$m" = gemma ]; then  # transformers 5 breaks run_gt's partial forward for Gemma 3 (STATE.md): pin 4.x in this VM's venv
   python -c 'import sys, transformers; sys.exit(int(transformers.__version__.split(".")[0]) >= 5)' \
-    || pip install -q "transformers>=4.56,<5" "datasets<5" || { echo "could not pin transformers<5 for gemma"; exit 1; }
+    || pip install -q "transformers==4.57.6" "datasets<5" || { echo "could not pin transformers<5 for gemma"; exit 1; }
   echo "gemma: transformers $(python -c 'import transformers; print(transformers.__version__)')"
 fi
 GT="--gt-kinds pre4,rot4 --gt-layers ${LAYERS[$m]} --per-module ${PER_MODULE:-16} --batch ${BATCH:-2} --win-chunk ${WIN_CHUNK:-8}"

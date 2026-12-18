@@ -1,6 +1,12 @@
-transformers>=4.56,<5  # 5.x breaks the partial forward in the gt mode on Gemma 3
+# Versions recorded in results/**/*meta.json for the reported runs, on one NVIDIA L4.
+# The Llama and Qwen3 full-validation ground truth ran later on torch 2.14.1 with the same transformers.
+# The Gemma 3 full-validation ground truth and 512-window g1 used transformers==4.57.6 instead (5.x breaks the
+# partial forward of the gt mode on Gemma 3); their queues in vm/queues/ install it.
+# datasets, accelerate, matplotlib and pandas versions were not recorded in the result files.
+torch==2.9.1
+transformers==5.20.2
+lm-eval==0.4.12
 datasets<5
 accelerate
 matplotlib
 pandas
-lm-eval==0.4.12
