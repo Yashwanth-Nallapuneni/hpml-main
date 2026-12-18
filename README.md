@@ -12,7 +12,7 @@
   - Yashwanth Sai Nallapuneni (yn2509, GitHub: @Yashwanth-Nallapuneni): estimator pipeline, CAT + Hadamard baseline, Gemma ground truth and 512-window g1
   - Uddhav Narayan Gilda (ug2158, GitHub: @Uddhav786): estimator pipeline, Taylor estimator, full-validation ground truth (BOS per window, chunking, review fixes), Qwen3 ground truth, score vs ground truth export
   - Sai Suhruth Reddy Karri (sk5843, GitHub: [@Suhruth-k]): estimator pipeline, Llama full-validation ground truth, g1 noise finding and the 512-window g1 fix
-  - Riya Savant ([UNI], GitHub: [@handle]): literature review, midpoint and final report, presentation
+  - Riya Savant (rs4906): literature review, midpoint and final report, presentation
 
 ### Contribution Statements
 *Each member must check and rewrite their own statement before submission.*
