@@ -103,6 +103,23 @@ def selector_summary(df: pd.DataFrame) -> dict:
     return out
 
 
+# Metric per zero-shot task in the six-task average (the numbers in the report): acc_norm for ARC-Challenge and HellaSwag.
+ZS_METRIC = {"arc_easy": "acc", "arc_challenge": "acc_norm", "hellaswag": "acc_norm", "piqa": "acc", "winogrande": "acc",
+             "lambada_openai": "acc"}
+
+
+def zero_shot_summary(df: pd.DataFrame) -> dict:
+    """Average zero-shot accuracy over the six tasks per config and selector (random seeds averaged), from zs.csv."""
+    d = df[[ZS_METRIC.get(t) == m for t, m in zip(df.task, df.metric)]].copy()
+    d["sel"] = d.selector.astype(str).str.replace(r"^random\d+$", "random", regex=True)
+    out = {}
+    for (cfg, sel, k), g in d.groupby(["config", "sel", d.k.astype(str)]):
+        if g.task.nunique() == len(ZS_METRIC):
+            key = f"zs/{cfg}" if sel == "-" else f"zs/{klabel(k)}/{sel}"
+            out[key] = float(g.groupby("task").value.mean().mean())
+    return out
+
+
 def images_for(d: str) -> list:
     """PNG plots that belong to a run folder: those in the folder, and plots/<folder name>_*.png next to it."""
     name = os.path.basename(d)
@@ -207,6 +224,10 @@ def folder_summary(d: str) -> dict:
                 out[f"ppl/{r.config}"] = float(r.ppl)
             if "selector" in df:
                 out.update(selector_summary(df))
+    if os.path.exists(f"{d}/zs.csv"):
+        df = pd.read_csv(f"{d}/zs.csv")
+        if {"task", "metric", "value", "config", "selector", "k"} <= set(df):
+            out.update(zero_shot_summary(df))
     for meta in sorted(glob.glob(f"{d}/*meta*.json")):
         try:
             w = json.load(open(meta)).get("wall_s")
@@ -265,6 +286,11 @@ def build_report() -> None:
             wr.BarPlot(title=f"{m}: baselines", metrics=base),
             wr.BarPlot(title=f"{m}: equal bits, random vs curvature vs our score", metrics=["ppl/fp", "ppl/al_H"] + sel)])
           for m in ("llama", "qwen3", "gemma")],
+        wr.H2("Zero-shot accuracy at equal bits (six-task average, higher is better)"),
+        wr.P("ARC-e, ARC-c, HellaSwag, PIQA, WinoGrande and LAMBADA (acc_norm for ARC-c and HellaSwag, acc otherwise). "
+             "Our score (pred_rot, g1 from 8 windows) recovers Qwen3 clearly, Llama weakly and Gemma not at all."),
+        grid("s4-.*-zero-shot", [wr.BarPlot(title="Zero-shot accuracy: fp, CAT + H baseline, random rows, our score",
+                                            metrics=["zs/fp", "zs/al_H", "zs/k3_125pct/random", "zs/k3_125pct/pred_rot"])]),
         wr.H2("3. Does the score rank rows like the measured sensitivity?"),
         grid("s7-", [wr.BarPlot(title="Measured noise ceiling vs Spearman of score and full-validation ground truth",
                                 metrics=["gt/rot4/ceiling", "gt/rot4/rho_pooled", "gt/pre4/ceiling", "gt/pre4/rho_pooled"])]),
@@ -302,7 +328,7 @@ def build_report() -> None:
 REPORT_URL = ("https://wandb.ai/yashwanth-nallapuneni-personal/hpml-main/reports/"
               "Team-20-baseline-vs-optimized--VmlldzoxODQ1ODI2Nw")
 # Runs shown in the workspace charts; the other runs stay in the run table, hidden from the charts.
-SHOWN = re.compile(r"^(s4-(llama|qwen3|gemma)-eval-wikitext|s7-.*|s8-.*|s1-(llama|gemma)-snapshot-v2)$")
+SHOWN = re.compile(r"^(s4-(llama|qwen3|gemma)-(eval-wikitext|zero-shot)|s7-.*|s8-.*|s1-(llama|gemma)-snapshot-v2)$")
 
 
 def build_workspace(url: str | None) -> None:
@@ -326,8 +352,9 @@ def build_workspace(url: str | None) -> None:
         ws.Section(name="Read me", is_open=True, panels=[wr.MarkdownPanel(markdown=(
             "**Team 20: per-channel sensitivity for Hadamard rotations.** Nothing is trained, so every run is one evaluation "
             "and its metrics are single values: they are shown as bar charts, not curves. The charts below show the "
-            "WikiText-2 equal-bit runs (s4), the full-validation ground truth (s7), the 512-window first-order term (s8) and "
-            "the rotation baselines (s1); all 91 runs are in the table. The full write-up with one chart per model is the "
+            "WikiText-2 equal-bit runs (s4), the full-validation ground truth (s7), the 512-window first-order term (s8), the "
+            "zero-shot accuracy (s4) and the rotation baselines (s1). A run that is not in these charts shows its own values "
+            "in the last sections. All 91 runs are in the table. The full write-up with one chart per model is the "
             f"[baseline vs optimized report]({REPORT_URL})."), layout=wr.Layout(x=0, y=0, w=24, h=4))]),
         ws.Section(name="1. Baseline vs optimized at equal bits (WikiText-2, lower is better)", is_open=True, panels=[
             bars("Baselines: fp, 4-bit RTN, + Hadamard, CAT, CAT + Hadamard", ["ppl/fp", "ppl/int4", "ppl/int4_H", "ppl/al", "ppl/al_H"]),
@@ -337,15 +364,21 @@ def build_workspace(url: str | None) -> None:
                  ["gt/rot4/rho_pooled", "gt/rot4/ceiling", "gt/pre4/rho_pooled", "gt/pre4/ceiling"]),
             bars("First-order term from 8 vs 512 windows (Spearman with ground truth)",
                  ["g1/rot4/rho_8", "g1/rot4/rho_big", "g1/pre4/rho_8", "g1/pre4/rho_big"])]),
-        ws.Section(name="3. Cost", is_open=True, panels=[
+        ws.Section(name="3. Zero-shot accuracy (six-task average, higher is better)", is_open=True, panels=[
+            bars("Average of ARC-e, ARC-c, HellaSwag, PIQA, WinoGrande, LAMBADA",
+                 ["zs/fp", "zs/al_H", "zs/k3_125pct/random", "zs/k3_125pct/pred_rot"], w=24)]),
+        ws.Section(name="4. Cost", is_open=True, panels=[
             bars("Wall time per job on one L4 (s)", ["time/est_meta_wall_s", "time/est_grad_meta_wall_s"])]),
-        ws.Section(name="4. Plots", is_open=True, panels=[
+        ws.Section(name="5. Plots", is_open=True, panels=[
             wr.MediaBrowser(title="Llama perplexity vs bits per weight", media_keys=["plot/llama_equal_bits"],
                             layout=wr.Layout(x=0, y=0, w=12, h=10)),
             wr.MediaBrowser(title="Rotation baselines per layer",
                             media_keys=["plot/Llama-3.2-1B_per_layer", "plot/gemma-3-1b-pt_per_layer"],
                             layout=wr.Layout(x=12, y=0, w=12, h=10))]),
     ]
+    w.sections.append(ws.Section(name="6. Every value of the selected runs", is_open=True, panels=[
+        wr.RunComparer(layout=wr.Layout(x=0, y=0, w=24, h=16))]))
+    object.__setattr__(w, "_auto_generate_panels", True)  # W&B adds panels for every other logged key below
     w.save()
     print(w.url)
 
