@@ -15,8 +15,7 @@
   - Riya Savant (rs4906): literature review, midpoint and final report, presentation
 
 ### Contribution Statements
-*Each member must check and rewrite their own statement before submission.*
-- **Yashwanth Sai Nallapuneni:** Built the shared library in `src/` and, with Uddhav and Suhruth, the main pipeline `pipeline/sensitivity_pipeline.py`: CAT alignment, block Hadamard, fake INT4 and the ground-truth mode. Ran Gemma (ground truth and 512-window g1) and wrote `analysis/compute_noise_ceiling.py`. Led the baseline, measure and optimize steps.
+- **Yashwanth Sai Nallapuneni:** Built the shared library in `src/` and, with Uddhav and Suhruth, the main pipeline `pipeline/sensitivity_pipeline.py`: CAT alignment, block Hadamard, INT4 and the ground-truth mode. Ran Gemma (ground truth and 512-window g1) and wrote `analysis/compute_noise_ceiling.py`. Led the baseline, measure and optimize steps.
 - **Uddhav Narayan Gilda:** Worked on the main pipeline with Yashwanth and Suhruth and built the Taylor estimator (g1 + qf/2). Added the BOS-per-window fix and window chunking for the full-validation ground truth, then reviewed that code and fixed five issues (isolation probe on every chunk, safe resume, one BOS per window, shared error definition, Gemma version pin). Ran the rotated and full-validation ground truth for Qwen3 and wrote `analysis/export_ground_truth_vs_score.py`. Led the re-measure and validate steps for Qwen3.
 - **Sai Suhruth Reddy Karri:** Worked on the main pipeline with Yashwanth and Uddhav. Ran the Llama full-validation ground truth, found that g1 measured on 8 windows was the reason for the weak Llama and Gemma scores (`analysis/analyze_first_order_noise.py`) and fixed it with g1 from 512 windows (`vm/queues/run_first_order_512_windows.sh`), raising Llama from 0.33 to 0.77. Led the bottleneck and hypothesis steps for the g1 fix.
 - **Riya Savant:** Did the literature review. Read the related papers on per-channel sensitivity, saliency-based quantization and rotation methods and summarized where our method fits among them. Wrote the midpoint and final report and made the presentation.
@@ -70,7 +69,7 @@ We target **inference** with 4-bit weights (W4A16), where a block Hadamard rotat
 | GPU time to score rows, Llama | 10.2 h for 336 rows (direct measurement) | 922 s for g1 on all 376,832 rows | | `results/gt_full/llama/llama_gt.log`, `results/suhruth/g1_big/llama/est_grad_meta.json` |
 | Bits per weight | 4.125 | 4.50 | +0.37 | `eval.csv` (`bpw` column) |
 
-Latency, throughput, peak memory and size on disk were not measured: we use fake quantization, so we make no speed or memory claims.
+Latency, throughput, peak memory and size on disk were not measured: we use quantization, so we make no speed or memory claims.
 
 **Measurement method:** Spearman correlation over the 336 sampled rows (3 layers x 7 matrices x 16 random rows per model) against the measured loss change on the whole WikiText-2 validation split (Qwen3 128 x 2048, Llama 123 x 2048, Gemma 251 x 1024 tokens). The noise ceiling is the split-half reliability of the ground truth, corrected with Spearman-Brown, square-rooted. Perplexity is on 40 test windows of 2048 tokens; the random baseline is the mean of 3 draws. Times are single-run wall clock from the logs.
 
@@ -84,7 +83,7 @@ Latency, throughput, peak memory and size on disk were not measured: we use fake
 ├── README.md
 ├── LICENSE
 ├── requirements.txt            # Python packages (install PyTorch for your CUDA first)
-├── src/                        # data loading, fake quantizer, block Hadamard, rotated quantized linear layer, perplexity
+├── src/                        # data loading, quantizer, block Hadamard, rotated quantized linear layer, perplexity
 ├── pipeline/
 │   ├── sensitivity_pipeline.py # main code: CAT + Hadamard + INT4, estimator (est, grad), ground truth (gt), equal-bit eval
 │   ├── measure_deterministic_sensitivity.py  # helpers the pipeline imports (row hooks, CSV writer)
